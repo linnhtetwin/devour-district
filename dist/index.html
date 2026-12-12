@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100d1d">
+  <meta name="description" content="Explore an endless city and grow from a tiny hole into a neighborhood-sized void.">
+  <title>Devour District</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="terrain.js" defer></script>
+  <script src="assets/kenney-frames.js" defer></script>
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-icon" aria-hidden="true"></span> Devour District</div>
+    <div class="settings">
+      <div class="record">PERSONAL BEST <strong id="best">0</strong></div>
+      <button class="sound-toggle" id="sound" type="button">Sound on</button>
+      <label class="motion-setting"><input id="reduce-motion" type="checkbox"> Reduced motion</label>
+    </div>
+  </header>
+
+  <main id="arena" class="arena" data-state="ready" aria-label="Devour District game">
+    <canvas id="terrain" class="terrain" aria-hidden="true" hidden></canvas>
+    <div id="terrain-fallback" class="terrain terrain-fallback" aria-hidden="true" hidden></div>
+    <canvas id="city" aria-label="An illustrated city seen from a tilted follow camera"></canvas>
+    <div class="hud" id="hud" hidden>
+      <div class="stat score-stat" id="score-stat"><span>SCORE</span><strong id="score">0</strong></div>
+      <div class="stat growth"><span id="level">LEVEL 1</span><progress id="growth" value="0" max="1" aria-label="Progress to next level"></progress><small class="next-unlock" id="next-unlock"></small><span class="hunger" id="hunger" hidden><span>SIZE</span><i><b id="hunger-bar"></b></i></span></div>
+      <div class="stat" id="clock"><span>TIME</span><strong id="timer">1:30</strong></div>
+      <button class="pause" id="pause" type="button" aria-label="Pause game">Ⅱ</button>
+    </div>
+    <div class="combo" id="combo" aria-hidden="true" hidden>
+      <strong id="combo-mult">×1</strong>
+      <span id="combo-count"></span>
+      <i class="combo-track"><b id="combo-bar"></b></i>
+    </div>
+    <div class="callout" id="callout" aria-hidden="true"><strong id="callout-title"></strong><span id="callout-detail"></span></div>
+    <div class="location" id="location" hidden></div>
+
+    <div class="screen" id="intro">
+      <div class="intro-content">
+        <h1>DEVOUR<br><em>DISTRICT</em></h1>
+        <p class="description">Start with street clutter. Grow big enough to swallow whole buildings.</p>
+        <ul class="tips">
+          <li><b>Chain bites</b> for combo multipliers</li>
+          <li><b class="gold">Gold</b> items add bonus time</li>
+          <li><b class="pink">12-bite combo</b> starts a Frenzy</li>
+        </ul>
+        <div class="actions">
+          <button class="primary" id="start" type="button">Timed <small>90s</small></button>
+          <button class="secondary" id="explore" type="button">Timeless</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen modal-screen" id="dialog" hidden>
+      <section class="panel" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+        <h2 id="dialog-title"></h2>
+        <p class="rank" id="dialog-rank" hidden></p>
+        <p id="dialog-detail"></p>
+        <dl class="stats" id="dialog-stats" hidden></dl>
+        <div class="actions">
+          <button class="primary" id="continue" type="button"></button>
+          <button class="secondary" id="menu" type="button">Main menu</button>
+        </div>
+      </section>
+    </div>
+    <span class="sr-only" id="announcement" role="status"></span>
+  </main>
+
+  <footer class="controls">
+    <div class="keyboard"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>or</span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd><span>Move</span></div>
+    <div class="touch">Drag anywhere in the city to move</div>
+    <div class="pause-hint"><kbd>Esc</kbd><span>Pause</span></div>
+  </footer>
+</body>
+</html>

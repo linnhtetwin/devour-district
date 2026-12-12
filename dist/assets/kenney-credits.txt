@@ -1,0 +1,12 @@
+Devour District uses sprites rendered from models by Kenney (www.kenney.nl).
+
+- Car Kit 3.1: sedan, taxi, van, delivery truck, crate
+- City Kit Commercial 2.1: shops, offices, skyscraper, hall
+- City Kit Industrial 2.0: workshop, factory, depot, shipping containers
+- City Kit Roads 2.2: traffic cone, dumpster, stop sign
+- City Kit Suburban 2.0: houses, trees
+- Train Kit 1.1: diesel locomotive, container wagon
+  Additional Train Kit credits: Guus Vermeulen and Tony Schaer
+
+All six packs are distributed under Creative Commons Zero 1.0 Universal (CC0).
+https://creativecommons.org/publicdomain/zero/1.0/
