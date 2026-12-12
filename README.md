@@ -2,6 +2,18 @@
 
 Devour District is a single-player browser game made with plain HTML, CSS, and JavaScript. Steer a small hole through a city, swallow objects that fit, and grow big enough to devour cars, trains, and buildings.
 
+![Devour District gameplay screenshot](game-preview.png)
+
+## Features
+
+- Procedurally generated, explorable city districts
+- Timed 90-second challenges and untimed exploration
+- Cars, pedestrians, trains, boats, aircraft, and swallowable buildings
+- Combo multipliers, gold bonuses, hunger, Frenzy mode, and unlock progression
+- Dynamic day and night lighting and shadows
+- Keyboard and touch controls with responsive desktop and mobile layouts
+- Personal best scores and sound preferences saved in the browser
+
 ## Play
 
 Open [dist/index.html](dist/index.html) in a desktop browser. If you prefer a local web server, run this from the project folder and open `http://127.0.0.1:8000/`.
@@ -61,6 +73,11 @@ Use **Direct Upload** in Cloudflare Pages and upload `dist`. Keep `index.html` a
 | `dist/objects/` | Original Kenney CC0 ZIPs |
 | [`tools/bake_kenney.py`](tools/bake_kenney.py) | Converts selected Kenney OBJ models into the sprite atlas |
 | [`tools/procedural_models.py`](tools/procedural_models.py) | Builds the low-poly boat, plane, airport and mall meshes for the atlas |
+| [`game-preview.png`](game-preview.png) | Gameplay screenshot shown in this README |
+
+## License
+
+See [LICENSE](LICENSE) for the project license and [asset credits](dist/assets/kenney-credits.txt) for third-party asset attribution.
 
 ## Update the Kenney assets
 
