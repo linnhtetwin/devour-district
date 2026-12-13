@@ -2,20 +2,31 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#100d1d">
   <meta name="description" content="Explore an endless city and grow from a tiny hole into a neighborhood-sized void.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Devour">
   <title>Devour District</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
   <script src="terrain.js" defer></script>
   <script src="assets/kenney-frames.js" defer></script>
   <script src="game.js" defer></script>
+  <script src="leaderboard.js" defer></script>
+  <script src="pwa.js" defer></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><span class="brand-icon" aria-hidden="true"></span> Devour District</div>
     <div class="settings">
       <div class="record">PERSONAL BEST <strong id="best">0</strong></div>
+      <button class="app-button" id="install" type="button" hidden>Install</button>
+      <button class="app-button update" id="update" type="button" title="A new version is ready" hidden>Update</button>
       <button class="sound-toggle" id="sound" type="button">Sound on</button>
       <label class="motion-setting"><input id="reduce-motion" type="checkbox"> Reduced motion</label>
     </div>
@@ -45,12 +56,13 @@
         <p class="description">Start with street clutter. Grow big enough to swallow whole buildings.</p>
         <ul class="tips">
           <li><b>Chain bites</b> for combo multipliers</li>
-          <li><b class="gold">Gold</b> items add bonus time</li>
-          <li><b class="pink">12-bite combo</b> starts a Frenzy</li>
+          <li><b class="gold">Gold</b> items add 2 seconds</li>
+          <li><b class="pink">20-bite combo</b> starts a Frenzy</li>
         </ul>
         <div class="actions">
           <button class="primary" id="start" type="button">Timed <small>90s</small></button>
           <button class="secondary" id="explore" type="button">Timeless</button>
+          <button class="secondary" id="open-board" type="button">Leaderboard</button>
         </div>
       </div>
     </div>
@@ -61,10 +73,33 @@
         <p class="rank" id="dialog-rank" hidden></p>
         <p id="dialog-detail"></p>
         <dl class="stats" id="dialog-stats" hidden></dl>
+        <form class="post-score" id="post-score" hidden>
+          <label for="player-name">Name on the leaderboard</label>
+          <div class="post-row">
+            <input id="player-name" name="name" maxlength="24" autocomplete="nickname" enterkeyhint="send" spellcheck="false" required aria-describedby="public-note">
+            <button class="primary" id="post-button" type="submit">Post</button>
+          </div>
+          <p class="public-note" id="public-note"><b>Shown publicly.</b> Everyone can see this name. Use a nickname if you don't want to share your real name.</p>
+        </form>
+        <p class="post-status" id="post-status" role="status" hidden></p>
         <div class="actions">
           <button class="primary" id="continue" type="button"></button>
+          <button class="secondary" id="dialog-board" type="button" hidden>Leaderboard</button>
           <button class="secondary" id="menu" type="button">Main menu</button>
         </div>
+      </section>
+    </div>
+    <div class="screen modal-screen" id="board" hidden>
+      <section class="panel board-panel" role="dialog" aria-modal="true" aria-labelledby="board-title">
+        <h2 id="board-title">Leaderboard</h2>
+        <div class="board-tabs" role="tablist" aria-label="Leaderboard period">
+          <button id="tab-week" role="tab" type="button" aria-selected="true">This week</button>
+          <button id="tab-all" role="tab" type="button" aria-selected="false">All time</button>
+        </div>
+        <ol class="board-list" id="board-list" aria-live="polite"></ol>
+        <p class="board-status" id="board-status" hidden></p>
+        <p class="public-note">Timed mode scores. Weeks start Monday (UTC). Names are chosen by players.</p>
+        <div class="actions"><button class="primary" id="board-close" type="button">Close</button></div>
       </section>
     </div>
     <span class="sr-only" id="announcement" role="status"></span>

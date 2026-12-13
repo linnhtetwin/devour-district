@@ -1,0 +1,12 @@
+# Cloudflare Pages configuration. See "Leaderboard setup" in README.md.
+# "name" must match your Pages project's name in the Cloudflare dashboard.
+name = "devour-district"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "devour-district"
+# Replace with the database_id printed by: npx wrangler d1 create devour-district
+database_id = "be66c7bc-afd0-4c1a-b42f-0641a7acb48d"
+migrations_dir = "migrations"

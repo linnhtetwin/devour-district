@@ -10,7 +10,7 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; min-height: 100svh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; padding: 0 4vw; }
+body { margin: 0; min-height: 100svh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; padding: env(safe-area-inset-top) max(4vw, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4vw, env(safe-area-inset-left)); }
 button { font: inherit; cursor: pointer; }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 .topbar, .controls { width: 100%; max-width: 1600px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -67,8 +67,8 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, #5fd3a6, #a4f9d
 .arena[data-urgent] #clock { border-color: #ff6b7d; background: linear-gradient(180deg, #4a1726f0, #22101af0); }
 .arena[data-urgent] #clock strong { color: #ff8a98; animation: urgent 1s ease-in-out infinite; }
 @keyframes urgent { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.22); } }
-.arena::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; opacity: 0; transition: opacity .4s; box-shadow: inset 0 0 110px 18px var(--vignette, transparent); }
-.arena[data-state="playing"][data-urgent]::after { --vignette: #ff3d5a66; opacity: 1; animation: vignette 1s ease-in-out infinite; }
+.arena::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; opacity: 0; transition: opacity .4s; box-shadow: inset 0 0 min(110px, 16vmin) min(18px, 2.5vmin) var(--vignette, transparent); }
+.arena[data-state="playing"][data-urgent]::after { --vignette: #ff3d5a4d; opacity: 1; animation: vignette 1s ease-in-out infinite; }
 .arena[data-state="playing"][data-frenzy]::after { --vignette: #ff5fc488; opacity: 1; animation: vignette .5s ease-in-out infinite; }
 .arena[data-frenzy] { border-color: #ff7ac6; box-shadow: 0 0 28px #ff5fc455; }
 @keyframes vignette { 50% { opacity: .55; } }
@@ -101,6 +101,12 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, #5fd3a6, #a4f9d
 @keyframes fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 .sound-toggle { min-height: 34px; border: 1px solid #5a4b72; border-radius: 8px; background: #21192e; color: #eee8ff; padding: 5px 10px; font-size: .8rem; font-weight: 750; }
 .sound-toggle:hover { background: #3a2d4b; }
+.app-button { min-height: 34px; border: 1px solid var(--mint); border-radius: 8px; background: #1b2a2a; color: var(--mint); padding: 5px 10px; font-size: .8rem; font-weight: 800; }
+.app-button:hover { background: #24403a; }
+.app-button.update { border-color: #ffd166; background: #ffd166; color: #2a1a05; animation: urgent 1.6s ease-in-out infinite; }
+.app-button.update:hover { background: #ffe199; }
+.app-button:disabled { opacity: .7; cursor: progress; animation: none; }
+[data-reduced-motion] .app-button.update { animation: none; }
 .sound-toggle[aria-pressed="false"] { color: var(--muted); }
 .tips { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 7px; font-size: .9rem; color: #ddd5ed; }
 .tips li::before { content: "◆"; color: var(--mint); margin-right: 9px; font-size: .7rem; }
@@ -123,10 +129,35 @@ h1 em { text-shadow: 0 0 40px #a4f9d255; }
 .panel h2 { margin: 0; font-size: clamp(1.85rem, 5vw, 2.7rem); letter-spacing: -.055em; }
 .panel p { color: #ddd5ed; margin: 12px 0 22px; }
 .panel .actions { justify-content: center; }
+.post-score { display: grid; gap: 7px; margin: 0 0 18px; text-align: left; }
+.post-score label { font-size: .7rem; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.post-row { display: flex; gap: 8px; }
+.post-row input { flex: 1; min-width: 0; min-height: 46px; border: 1px solid #827496; border-radius: 10px; background: #120c1e; color: #fff; padding: 0 12px; font: inherit; font-weight: 700; }
+.post-row input:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.post-row .primary { padding: 0 18px; }
+.panel .public-note { margin: 0; font-size: .78rem; line-height: 1.4; color: #ffcf9e; }
+.panel .public-note b { color: #ffad66; }
+.panel .post-status { margin: -6px 0 18px; font-weight: 800; color: var(--mint); }
+.panel .post-status[data-error] { color: #ff8a98; }
+.board-panel { width: min(100%, 430px); }
+.board-tabs { display: flex; gap: 6px; justify-content: center; margin: 16px 0 12px; }
+.board-tabs button { min-height: 36px; border: 1px solid #5a4b72; border-radius: 99px; background: #21192e; color: var(--muted); padding: 5px 14px; font-weight: 800; font-size: .85rem; }
+.board-tabs button[aria-selected="true"] { border-color: var(--mint); background: #1b2a2a; color: var(--mint); }
+.board-list { list-style: none; margin: 0 0 12px; padding: 0; max-height: min(48vh, 430px); overflow-y: auto; text-align: left; }
+.board-list li { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) auto; align-items: baseline; gap: 8px; padding: 8px 10px; border-radius: 10px; }
+.board-list li:nth-child(odd) { background: #ffffff08; }
+.board-list li.mine { background: #a4f9d21f; box-shadow: inset 0 0 0 1px #a4f9d266; }
+.board-list li.gap { display: block; padding: 2px; text-align: center; color: var(--muted); background: none; }
+.board-list .rank { font-weight: 900; color: var(--muted); font-variant-numeric: tabular-nums; }
+.board-list li:nth-child(-n+3):not(.gap) .rank { color: #ffd166; }
+.board-list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 750; }
+.board-list .name small { margin-left: 6px; color: var(--muted); font-weight: 700; font-size: .72rem; }
+.board-list .points { font-weight: 900; font-variant-numeric: tabular-nums; }
+.panel .board-status { margin: 4px 0 14px; color: var(--muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 @media (max-width: 680px) {
-  body { padding: 0 12px; }
+  body { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
   .topbar, .controls { min-height: 52px; }
   .arena { border-radius: 15px; }
   #intro { align-items: end; background: linear-gradient(0deg, #160f26 0%, #160f26f2 25%, #160f2660 54%, #160f2600 78%); }

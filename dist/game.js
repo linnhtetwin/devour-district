@@ -65,19 +65,19 @@ const tileStyles = [
 const freightWagons = ['wagon', 'wagon-red', 'wagon-tank', 'wagon-coal', 'wagon-lumber'];
 const poleColors = ['#a4a7ad', '#83868c', '#63666b', '#b6b9be'];
 // Keyframes: hour, tint color, tint strength, streetlight level.
+// Night stays light enough to read the streets, since Timed runs end at night.
 const lightKeys = [
-  [0, [12, 18, 52], .62, 1], [4.6, [12, 18, 52], .6, 1], [5.6, [70, 50, 110], .45, .9],
-  [6.4, [255, 120, 70], .26, .45], [7.6, [255, 205, 160], .07, 0], [12, [255, 255, 255], 0, 0],
-  [16.6, [255, 214, 160], .07, 0], [18.3, [255, 110, 60], .26, .35], [19.3, [80, 46, 120], .44, .85],
-  [20.4, [12, 18, 52], .6, 1], [24, [12, 18, 52], .62, 1],
+  [0, [24, 32, 78], .44, 1], [4.6, [24, 32, 78], .42, 1], [5.6, [70, 50, 110], .36, .9],
+  [6.4, [255, 120, 70], .24, .45], [7.6, [255, 205, 160], .07, 0], [12, [255, 255, 255], 0, 0],
+  [16.6, [255, 214, 160], .07, 0], [18.3, [255, 110, 60], .24, .35], [19.3, [80, 46, 120], .36, .85],
+  [20.4, [24, 32, 78], .42, 1], [24, [24, 32, 78], .44, 1],
 ];
 const light = { r: 255, g: 255, b: 255, amount: 0, lamps: 0 };
 const sun = { x: 0, y: .5, length: .2, alpha: .3 };
-const earlyLevels = [
-  { score: 0, radius: 16 }, { score: 18, radius: 24 },
-  { score: 50, radius: 36 }, { score: 105, radius: 51 },
-  { score: 210, radius: 72 }, { score: 370, radius: 98 },
-];
+// The hole only grows every 2 or 3 levels: sizes alternate between lasting 2 levels and 3 levels.
+// Levels in between are smaller steps that keep progress moving without a bigger hole.
+const earlyLevelScores = [0, 20, 45, 75, 105, 140, 210, 300, 390, 480, 580, 780, 1000, 1200, 1400];
+const earlyRadii = [16, 24, 36, 51, 72, 98];
 const colors = [
   ['#a687da', '#6a559b', '#493667', '#d3b9f9'],
   ['#79c9b5', '#477e7b', '#31595b', '#a9efda'],
@@ -121,7 +121,7 @@ const directions = {
 };
 const size = { width: 1, height: 1, pixelRatio: 1 };
 const player = { ...spawn, radius: 16, level: 0, score: 0, eaten: 0 };
-const camera = { ...spawn, velocityX: 0, velocityY: 0, zoom: 1 };
+const camera = { ...spawn, velocityX: 0, velocityY: 0, scale: 1 };
 const projection = { x: 0, y: 0, anchorX: 0, anchorY: 0, scale: 1, basis: [1, 0, 0, 1] };
 const { pitch, yaw } = kenneyProjection;
 const sinPitch = Math.sin(pitch);
@@ -138,13 +138,23 @@ let traffic = [];
 let effects = [];
 let pointer = null;
 let previousTime = null;
-const combo = { count: 0, timer: 0, best: 0, frenzyNext: 12 };
-const frenzyLength = 6;
+// Difficulty tuning. Objects much smaller than the hole are "scraps": they score less,
+// and they neither add to the combo nor keep it alive.
+const frenzyThreshold = 20;
+const frenzyRepeat = 40;
+const frenzyLength = 5;
+const frenzyGrowth = 1.15;
+const frenzyBonus = 1.5;
+const comboStep = 8;
+const maxComboMultiplier = 5;
+const scrapSize = .2;
+const fullPointsSize = .35;
+const combo = { count: 0, timer: 0, best: 0, frenzyNext: frenzyThreshold };
 let frenzy = 0;
 // Hunger: after a short grace period without a bite, the hole shrinks toward minVigor of its level size.
-const hungerGrace = 2.5;
-const hungerDrain = .045;
-const minVigor = .65;
+const hungerGrace = 1.8;
+const hungerDrain = .06;
+const minVigor = .6;
 const hunger = { vigor: 1, idle: 0, warned: false };
 let particles = [];
 let rings = [];
@@ -306,7 +316,7 @@ function syncMotionPreference() {
   ui['reduce-motion'].checked = reducedMotion;
   document.documentElement.toggleAttribute('data-reduced-motion', reducedMotion);
   if (reducedMotion) {
-    camera.zoom = .82;
+    camera.scale = cameraScaleFor(levelAt(player.level).radius);
     effects = [];
     particles = [];
     rings = [];
@@ -321,12 +331,28 @@ function clamp(number, min, max) {
   return Math.min(max, Math.max(min, number));
 }
 
+// The camera pulls back as the hole grows, so the hole keeps about the same share of the
+// screen. Sizing by screen area keeps phones in portrait from filling up with the hole.
+// minCameraScale limits how much city is loaded and drawn at once.
+const viewPerRadius = 4.3;
+const minCameraScale = .5;
+function cameraScaleFor(radius) {
+  const { width, height } = size;
+  const comfortable = clamp(Math.max(height / 400, width / 1000), 1, 1.7);
+  const fit = Math.sqrt(width * height) / (2 * Math.max(105, radius * viewPerRadius));
+  return clamp(Math.min(comfortable, fit), minCameraScale, 1.7);
+}
+
+function sizeTier(index) {
+  return 2 * Math.floor(index / 5) + (index % 5 >= 2 ? 1 : 0);
+}
+
 function levelAt(index) {
-  if (index < earlyLevels.length) return earlyLevels[index];
-  const extra = index - earlyLevels.length + 1;
+  const extra = index - earlyLevelScores.length + 1;
+  const tier = sizeTier(index);
   return {
-    score: 370 + 190 * extra + 9 * extra * (extra - 1),
-    radius: 98 + 52 * (1 - .73 ** extra),
+    score: extra > 0 ? 1400 + 230 * extra + 12 * extra * (extra - 1) : earlyLevelScores[index],
+    radius: tier < earlyRadii.length ? earlyRadii[tier] : 98 + 52 * (1 - .73 ** (tier - earlyRadii.length + 1)),
   };
 }
 
@@ -1702,8 +1728,7 @@ function render() {
   const { width, height, pixelRatio } = size;
   const intro = state === 'ready';
   const portrait = width <= 680;
-  const baseScale = clamp(Math.max(height / 400, width / 1000), 1, 1.7);
-  const scale = intro ? clamp(Math.max(width / 830, height / 480), .98, 1.75) : baseScale * camera.zoom;
+  const scale = intro ? clamp(Math.max(width / 830, height / 480), .98, 1.75) : camera.scale;
   const focusX = intro ? spawn.x + 8 : camera.x;
   const focusY = intro ? spawn.y - 9 : camera.y;
   Object.assign(projection, {
@@ -1746,6 +1771,8 @@ function render() {
     if (object.eaten && (reducedMotion || elapsed - object.eatenAt >= .27)) continue;
     if (intro && Math.hypot(object.x - focusX, object.y - focusY) < 60) continue;
     const point = project(object.x, object.y);
+    // Zoomed far out, clutter only a few pixels wide is skipped. It can still be swallowed.
+    if (object.fit * point[2] < 3.4 && !object.golden && !object.eaten && !object.wire) continue;
     const pad = (object.elevation + (object.altitude ?? 0) * 1.6 + object.fit + 12) * point[2];
     if (point[0] < -pad || point[0] > width + pad || point[1] < -pad || point[1] > height + pad) continue;
     object.viewDepth = objectDepth(object);
@@ -1904,11 +1931,11 @@ function restartAnimation(element, className) {
 }
 
 function comboWindow() {
-  return 2.1 + Math.min(player.level, 8) * .08;
+  return 1.6 + Math.min(player.level, 8) * .05;
 }
 
 function pointMultiplier() {
-  return Math.min(8, 1 + Math.floor(combo.count / 5)) * (frenzy > 0 ? 2 : 1);
+  return Math.min(maxComboMultiplier, 1 + Math.floor(combo.count / comboStep)) * (frenzy > 0 ? frenzyBonus : 1);
 }
 
 function unlockLevel(fit) {
@@ -1959,13 +1986,13 @@ function startGame(nextMode) {
   mode = nextMode;
   Object.assign(player, { ...spawn, radius: levelAt(0).radius, level: 0, score: 0, eaten: 0 });
   Object.assign(hunger, { vigor: 1, idle: 0, warned: false });
-  Object.assign(camera, spawn, { velocityX: 0, velocityY: 0, zoom: reducedMotion ? .82 : 1 });
+  Object.assign(camera, spawn, { velocityX: 0, velocityY: 0, scale: cameraScaleFor(levelAt(0).radius) });
   remaining = duration;
   elapsed = 0;
   effects = [];
   particles = [];
   rings = [];
-  Object.assign(combo, { count: 0, timer: 0, best: 0, frenzyNext: 12 });
+  Object.assign(combo, { count: 0, timer: 0, best: 0, frenzyNext: frenzyThreshold });
   frenzy = 0;
   shake = 0;
   pulse = 0;
@@ -1977,6 +2004,7 @@ function startGame(nextMode) {
   sound.init();
   resetWorld();
   setState('playing');
+  window.leaderboard?.startRun(mode);
   ui.clock.hidden = mode === 'timeless';
   updateHud();
   render();
@@ -1987,6 +2015,7 @@ function startGame(nextMode) {
 function pauseGame() {
   if (state !== 'playing') return;
   setState('paused');
+  window.leaderboard?.offer(null);
   ui['dialog-rank'].hidden = true;
   ui['dialog-stats'].hidden = true;
   ui['dialog-title'].textContent = 'Game paused';
@@ -2041,6 +2070,7 @@ function finishGame() {
   }));
   ui['dialog-stats'].hidden = false;
   ui.continue.textContent = 'Play again';
+  window.leaderboard?.offer({ score: player.score, level: player.level + 1, eaten: player.eaten, bestCombo: combo.best });
   ui.continue.focus();
 }
 
@@ -2057,8 +2087,10 @@ function followPlayer(delta) {
   camera.velocityX = (camera.velocityX - frequency * stepX * delta) * decay;
   camera.velocityY = (camera.velocityY - frequency * stepY * delta) * decay;
 
-  const targetZoom = Math.max(.66, 1 - (levelAt(player.level).radius - levelAt(0).radius) / 278);
-  if (!reducedMotion) camera.zoom += (targetZoom - camera.zoom) * (1 - Math.exp(-2.4 * delta));
+  // Reduced motion steps the zoom once per level instead of animating it.
+  const targetScale = cameraScaleFor(levelAt(player.level).radius * (frenzy > 0 && !reducedMotion ? frenzyGrowth : 1));
+  if (reducedMotion) camera.scale = targetScale;
+  else camera.scale *= (targetScale / camera.scale) ** (1 - Math.exp(-2.4 * delta));
 }
 
 function update(delta, clockDelta = delta) {
@@ -2086,7 +2118,7 @@ function update(delta, clockDelta = delta) {
     if (Math.hypot(x, y) < .1) x = y = 0;
   }
   const magnitude = Math.max(1, Math.hypot(x, y));
-  const speed = Math.max(172, 226 - player.level * 9) * (frenzy > 0 ? 1.15 : 1);
+  const speed = Math.max(172, 226 - sizeTier(player.level) * 9) * (frenzy > 0 ? 1.15 : 1);
   // Input stays screen-relative even though the street grid is rotated.
   const moveX = (x * cosYaw + y * sinYaw) / magnitude;
   const moveY = (y * cosYaw - x * sinYaw) / magnitude;
@@ -2105,7 +2137,7 @@ function update(delta, clockDelta = delta) {
     eatObject(object);
   }
   updateHunger(delta);
-  const targetRadius = levelAt(player.level).radius * hunger.vigor * (frenzy > 0 ? 1.2 : 1);
+  const targetRadius = levelAt(player.level).radius * hunger.vigor * (frenzy > 0 ? frenzyGrowth : 1);
   player.radius += (targetRadius - player.radius) * (1 - Math.exp(-10 * delta));
   followPlayer(delta);
   updateHud();
@@ -2116,14 +2148,19 @@ function eatObject(object) {
   if (!swallowed.has(object.key)) swallowed.set(object.key, new Set());
   swallowed.get(object.key).add(object.id);
   player.eaten++;
-  combo.count++;
-  combo.timer = comboWindow();
+  const levelRadius = levelAt(player.level).radius;
+  const scrap = object.fit < levelRadius * scrapSize && !object.golden;
+  if (!scrap) {
+    combo.count++;
+    combo.timer = comboWindow();
+  }
   hunger.idle = 0;
-  hunger.vigor = Math.min(1, hunger.vigor + .05 + object.fit * .004);
+  hunger.vigor = Math.min(1, hunger.vigor + (scrap ? .02 : .05) + object.fit * .004);
   if (hunger.vigor > .97) hunger.warned = false;
   combo.best = Math.max(combo.best, combo.count);
   const multiplier = pointMultiplier();
-  const points = (object.golden ? object.points * 3 + 5 : object.points) * multiplier;
+  const worth = object.points * clamp(object.fit / (levelRadius * fullPointsSize), .25, 1);
+  const points = Math.max(1, Math.round((object.golden ? worth * 3 + 5 : worth) * multiplier));
   player.score += points;
   pulse = 1;
   sound.gulp(object.fit, combo.count);
@@ -2143,28 +2180,28 @@ function eatObject(object) {
     golds++;
     sound.gold();
     if (mode === 'timed') {
-      remaining += 3;
+      remaining += 2;
       restartAnimation(ui.clock, 'gain');
-      if (!reducedMotion) effects.push({ x: object.x, y: object.y - 24, time: elapsed, label: '+3s', size: 24, color: '#ffd166' });
+      if (!reducedMotion) effects.push({ x: object.x, y: object.y - 24, time: elapsed, label: '+2s', size: 24, color: '#ffd166' });
     }
     if (!reducedMotion) flash = { alpha: .22, color: '#ffd166' };
-    showCallout('GOLD!', mode === 'timed' ? 'Triple points · +3 seconds' : 'Triple points', 'gold', 2);
-    ui.announcement.textContent = mode === 'timed' ? 'Gold bonus. Plus 3 seconds.' : 'Gold bonus.';
+    showCallout('GOLD!', mode === 'timed' ? 'Triple points · +2 seconds' : 'Triple points', 'gold', 2);
+    ui.announcement.textContent = mode === 'timed' ? 'Gold bonus. Plus 2 seconds.' : 'Gold bonus.';
   }
 
-  if (combo.count >= combo.frenzyNext && frenzy <= 0) {
+  if (!scrap && combo.count >= combo.frenzyNext && frenzy <= 0) {
     frenzy = frenzyLength;
-    combo.frenzyNext = combo.count + 25;
+    combo.frenzyNext = combo.count + frenzyRepeat;
     arena.setAttribute('data-frenzy', '');
     sound.frenzy();
     if (!reducedMotion) {
       flash = { alpha: .28, color: '#ff7ac6' };
       rings.push({ time: elapsed, color: '#ff8ad0' });
     }
-    showCallout('FRENZY!', 'Double points · Bigger hole', 'frenzy', 3);
-    ui.announcement.textContent = 'Frenzy. Double points and a bigger hole for 6 seconds.';
-  } else if (combo.count === 5 || (combo.count >= 10 && combo.count % 10 === 0)) {
-    const step = Math.min(comboWords.length - 1, Math.floor(combo.count / 10));
+    showCallout('FRENZY!', '1.5× points · Bigger hole', 'frenzy', 3);
+    ui.announcement.textContent = `Frenzy. One and a half times the points and a bigger hole for ${frenzyLength} seconds.`;
+  } else if (!scrap && combo.count % comboStep === 0) {
+    const step = Math.min(comboWords.length - 1, combo.count / comboStep - 1);
     sound.milestone(step);
     showCallout(comboWords[step], `${formatNumber(combo.count)} combo · ×${pointMultiplier()}`, 'combo', 1);
   }
@@ -2177,13 +2214,20 @@ function eatObject(object) {
 function levelUp(oldLevel) {
   const before = levelAt(oldLevel).radius * .98;
   const after = levelAt(player.level).radius * .98;
+  const grew = after > before;
   const unlocked = unlocks.filter(([, fit]) => fit > before && fit <= after).map(([name]) => name);
-  const detail = unlocked.length ? `${unlocked.join(' + ')} unlocked!` : 'Your hole grew larger';
+  let growthLevel = player.level + 1;
+  while (levelAt(growthLevel).radius <= levelAt(player.level).radius) growthLevel++;
+  const detail = !grew ? `Hole grows at level ${growthLevel + 1}`
+    : unlocked.length ? `${unlocked.join(' + ')} unlocked!` : 'Your hole grew larger';
   sound.levelUp();
   if (!reducedMotion) {
-    shake = Math.max(shake, 10);
-    flash = { alpha: .35, color: '#a4f9d2' };
-    rings.push({ time: elapsed, color: '#a4f9d2' }, { time: elapsed + .12, color: '#ffffff' });
+    // Only levels that grow the hole get the full shake and rings.
+    flash = { alpha: grew ? .35 : .18, color: '#a4f9d2' };
+    if (grew) {
+      shake = Math.max(shake, 10);
+      rings.push({ time: elapsed, color: '#a4f9d2' }, { time: elapsed + .12, color: '#ffffff' });
+    }
   }
   showCallout(`LEVEL ${player.level + 1}`, detail, 'level', 4);
   ui.announcement.textContent = `Level ${player.level + 1}. ${detail}.`;
@@ -2237,7 +2281,7 @@ function updateTension(delta) {
     combo.timer -= delta;
     if (combo.timer <= 0) {
       combo.count = 0;
-      combo.frenzyNext = 12;
+      combo.frenzyNext = frenzyThreshold;
     }
   }
   if (frenzy > 0) {
@@ -2269,6 +2313,8 @@ function frame(time) {
 }
 
 window.addEventListener('keydown', (event) => {
+  // Typing a leaderboard name must not move the hole or restart the game.
+  if (event.target instanceof HTMLInputElement && event.target.type !== 'checkbox') return;
   if (event.code === 'KeyR' && state === 'finished' && !event.repeat) {
     startGame(mode);
     return;

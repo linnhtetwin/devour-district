@@ -16,7 +16,7 @@ import procedural_models
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVES = ROOT / 'dist' / 'objects'
+ARCHIVES = ROOT / 'kenney-source'
 OUTPUT = ROOT / 'dist' / 'assets'
 # Dimensions are in game world units, followed by the number of headings to bake.
 ASSETS = {

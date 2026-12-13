@@ -4,6 +4,8 @@
 .env
 .env.*
 !.env.example
+.dev.vars
+.dev.vars.*
 *.pem
 *.key
 
@@ -26,3 +28,10 @@ Thumbs.db
 # Local temporary files
 *.tmp
 *.bak
+# Local leaderboard database and Wrangler state
+.local/
+.wrangler/
+
+# Kenney source ZIPs, only needed to rebuild the sprite atlas (see README)
+kenney-source/
+dist/objects/
