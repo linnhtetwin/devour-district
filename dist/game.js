@@ -122,6 +122,11 @@ const directions = {
 const size = { width: 1, height: 1, pixelRatio: 1 };
 const player = { ...spawn, radius: 16, level: 0, score: 0, eaten: 0 };
 const camera = { ...spawn, velocityX: 0, velocityY: 0, scale: 1 };
+// The camera pulls back as the hole grows, so the hole keeps about the same share of the
+// screen. Sizing by screen area keeps phones in portrait from filling up with the hole.
+// minCameraScale limits how much city is loaded and drawn at once.
+const viewPerRadius = 4.3;
+const minCameraScale = .5;
 const projection = { x: 0, y: 0, anchorX: 0, anchorY: 0, scale: 1, basis: [1, 0, 0, 1] };
 const { pitch, yaw } = kenneyProjection;
 const sinPitch = Math.sin(pitch);
@@ -331,11 +336,6 @@ function clamp(number, min, max) {
   return Math.min(max, Math.max(min, number));
 }
 
-// The camera pulls back as the hole grows, so the hole keeps about the same share of the
-// screen. Sizing by screen area keeps phones in portrait from filling up with the hole.
-// minCameraScale limits how much city is loaded and drawn at once.
-const viewPerRadius = 4.3;
-const minCameraScale = .5;
 function cameraScaleFor(radius) {
   const { width, height } = size;
   const comfortable = clamp(Math.max(height / 400, width / 1000), 1, 1.7);
