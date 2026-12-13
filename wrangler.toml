@@ -29,3 +29,7 @@ namespace_id = "1001"
   [ratelimits.simple]
   limit = 6
   period = 60
+
+[observability.logs]
+enabled = true
+invocation_logs = true
