@@ -39,10 +39,14 @@ Once installed, the game opens full screen and plays offline.
 
 ### Updates
 
-The game checks for a new version when it opens, when you come back to it and every 30 minutes. A new version downloads in the background:
+Players are always on the latest version when they're online:
 
-- If you're on the main menu, it is applied right away and the game reloads.
-- If you're in a run, a yellow **Update** button appears in the top bar. Tap it to update now (this ends the current run), or keep playing and the update is applied the next time you return to the main menu.
+- **Opening the game** loads the latest files from the server. The offline copy is only used with no connection, or if the server takes more than 5 seconds to answer.
+- **While the game is open**, it checks for a new version every 5 minutes, when you come back to it and when you return to the main menu. A new version is applied automatically at the next safe moment:
+  - on the main menu, the game reloads straight away;
+  - on the end screen, **Play again** (or R) reloads into the new version and starts the next game right away.
+- A run in progress is never interrupted. A yellow **Update** button appears in the top bar if you want the new version immediately; it asks first, because updating ends the run.
+- After an automatic update, a short "Updated to the latest version" message appears.
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
@@ -108,7 +112,7 @@ In the Cloudflare dashboard, open **Workers & Pages**, select the Worker, then *
 2. Create the database: `npx wrangler d1 create devour-district`. Copy the `database_id` it prints into [`wrangler.toml`](wrangler.toml).
 3. In `wrangler.toml`, set `name` to your Worker's name, as shown in the Cloudflare dashboard. Workers Builds fails if they differ.
 4. Create the tables: `npm run db:migrate`
-5. Optional: set a private salt for the hashed IP addresses: `npx wrangler secret put IP_SALT` (enter any long random text).
+5. Set a private secret for signing run tickets and hashing player IDs: `npx wrangler secret put IP_SALT` (enter any long random text). Without it, anyone reading this code could make their own tickets.
 6. Commit `wrangler.toml` and push to `production`. The database ID isn't secret.
 
 The D1 database is connected to the Worker as `DB` by `wrangler.toml`. If the database isn't set up, the game still works. The leaderboard just says it's unavailable.
@@ -120,17 +124,32 @@ The D1 database is connected to the Worker as `DB` by `wrangler.toml`. If the da
 ### How the leaderboard works
 
 - Only **Timed** games count. On the **Time's up** screen, players enter a name and tap **Post**. The screen warns that the name is public and suggests a nickname. Names are 2–16 letters or numbers in any script (Myanmar included), plus spaces and `. _ ' -`. Links and other symbols are refused.
-- The leaderboard has **This week** (weeks start Monday, UTC) and **All time** tabs, with the top 20. Each device keeps one entry with its best score, so two players can share a nickname. Changing your name renames your entry.
-- **Anti-cheat is basic.** When a Timed game starts, the server issues a one-time run ticket. A score is only accepted with an unused ticket that's at least 85 seconds old, and it must pass sanity limits. Each IP address can start 40 games per 10 minutes. The server stores a hashed IP address, never the address itself. A determined player can still post a fake score, so check the board now and then.
-- **Free plan:** D1's free plan includes a daily allowance of rows read and written plus storage ([current limits](https://developers.cloudflare.com/d1/platform/pricing/)). The leaderboard reads only the top 20 rows from a small best-scores table, and each game writes a handful of rows, so a casual game should stay well within it.
+- The leaderboard has **This week** (weeks start Monday, UTC) and **All time** tabs. It shows the top 5, your own entry and the bottom 3, with "⋯" for the players in between, plus the total number of players. A board of 9 players or fewer is shown whole. The top three get gold, silver and bronze medals. Each device keeps one entry with its best score, so two players can share a nickname. Changing your name renames your entry.
+- **Anti-cheat is basic.** When a Timed game starts, the server hands out a signed run ticket. A score is only accepted with a genuine ticket that's between 85 seconds and 2 hours old, and it must pass sanity limits. Each IP address can post 6 scores a minute (Cloudflare's rate limiter, set in `wrangler.toml`; IP addresses are never stored). A determined player can still post a fake score, so check the board now and then.
+- **Your rank** is counted from whichever end of the board is closer, up to 1,000 players each way on the end screen and 200 on the leaderboard. Only a player in the middle of a much bigger board sees "1,000+" or "200+".
+
+### Staying on the D1 free plan
+
+The free plan allows 5 million rows read and 100,000 rows written a day, and 5 GB of storage ([current limits](https://developers.cloudflare.com/d1/platform/pricing/)). Since September 2026, queries fail for the rest of the day once a limit is reached, so the leaderboard is built to use as little as possible:
+
+| Action | Database cost |
+| --- | --- |
+| Starting a Timed game | Nothing. The run ticket is signed by the Worker, not stored. |
+| Posting a new best | About 4 rows written (weekly and all-time entries, each with its rank index), plus 1 per board the first time a player joins it, for the player count |
+| Posting a score that isn't a new best | No rows written, only the rank lookups |
+| Opening the leaderboard | About 9 rows read (the top 5, the bottom 3 and the player count), shared by everyone who opens it within 30 seconds in the same Cloudflare location. Switching tabs within 30 seconds doesn't ask again. |
+| Your own row | 1 row read plus the rank count (at most 200 rows each way, and usually far fewer), only for players who have posted and aren't already shown |
+| Storage | One row per player for all time, and one for the current week. A weekly cron (Monday 00:05 UTC) deletes finished weeks. |
+
+As a rough guide, 20,000 new bests a day would use under 100,000 writes, and reads stay far below 5 million at any realistic traffic. To check usage, open **Storage & Databases → D1** in the Cloudflare dashboard, or run `npx wrangler d1 info devour-district`.
 
 ### Moderation
 
 Run these from this folder. Use `--remote` for the live database.
 
 ```sh
-# Latest posted scores
-npx wrangler d1 execute devour-district --remote --command "SELECT id, name, score, datetime(created_at / 1000, 'unixepoch') AS posted FROM scores ORDER BY id DESC LIMIT 30"
+# Latest new bests
+npx wrangler d1 execute devour-district --remote --command "SELECT period, name, score, datetime(updated_at / 1000, 'unixepoch') AS posted FROM bests ORDER BY updated_at DESC LIMIT 30"
 
 # Remove a name from the leaderboard (all periods)
 npx wrangler d1 execute devour-district --remote --command "DELETE FROM bests WHERE name = 'Offensive Name'"

@@ -2424,6 +2424,18 @@ kenneyAtlas.addEventListener('load', () => {
   if (state !== 'playing') render();
 });
 kenneyAtlas.src = 'assets/kenney.webp';
+// After an automatic update from the end screen (pwa.js), the next game starts by itself.
+try {
+  const autostart = sessionStorage.getItem('devour-district-autostart');
+  sessionStorage.removeItem('devour-district-autostart');
+  if (autostart === 'timed' || autostart === 'timeless') {
+    startGame(autostart);
+    // Browsers only allow sound after a tap or key press.
+    for (const eventName of ['pointerdown', 'keydown']) window.addEventListener(eventName, () => sound.init(), { once: true });
+  }
+} catch {
+  // Without session storage the player starts from the menu.
+}
 new ResizeObserver(() => {
   resize();
   render();

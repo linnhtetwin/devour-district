@@ -15,3 +15,17 @@ binding = "DB"
 database_name = "devour-district"
 database_id = "be66c7bc-afd0-4c1a-b42f-0641a7acb48d"
 migrations_dir = "migrations"
+
+# Every Monday just after the week rolls over (UTC), delete last week's rows.
+[triggers]
+crons = ["5 0 * * 1"]
+
+# At most 6 score posts a minute from one address, so nobody can burn through the free
+# plan's daily writes. It costs nothing and uses no database rows.
+[[ratelimits]]
+name = "POST_LIMIT"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 6
+  period = 60

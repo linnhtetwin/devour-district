@@ -27,6 +27,9 @@ window.leaderboard = (() => {
   }
   nameInput.value = store.get('devour-district-name') ?? '';
 
+  // Boards already loaded, so switching tabs or reopening doesn't ask the server again.
+  const boards = new Map();
+  const BOARD_FRESH_MS = 30_000;
   let runId = null;
   let result = null;
   let period = 'week';
@@ -66,7 +69,8 @@ window.leaderboard = (() => {
     }
   }
 
-  const ordinal = (standing) => standing ? `#${format(standing.rank)}` : '–';
+  const rankText = (standing) => standing.beyond ? `${format(standing.rank - 1)}+` : format(standing.rank);
+  const ordinal = (standing) => standing ? `#${rankText(standing)}` : '–';
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -79,6 +83,8 @@ window.leaderboard = (() => {
     try {
       const body = await api('api/scores', { method: 'POST', body: JSON.stringify({ ...result, runId, playerId, name }) });
       store.set('devour-district-name', body.name);
+      store.set('devour-district-posted', '1');
+      boards.clear();
       runId = null;
       form.hidden = true;
       const kept = body.all && body.all.score > body.score ? ` Your best stays ${format(body.all.score)}.` : '';
@@ -92,18 +98,25 @@ window.leaderboard = (() => {
     }
   });
 
+  const places = ['1st', '2nd', '3rd'];
+
   function row(entry) {
     const item = document.createElement('li');
     item.classList.toggle('mine', Boolean(entry.mine));
+    // The top three get gold, silver and bronze medals.
+    if (entry.rank <= 3) item.classList.add(`place-${entry.rank}`);
     const rank = document.createElement('span');
-    rank.className = 'rank';
-    rank.textContent = format(entry.rank);
+    rank.className = 'medal';
+    rank.textContent = rankText(entry);
+    if (entry.beyond) rank.classList.add('wide');
+    rank.setAttribute('aria-label', entry.rank <= 3 ? `${places[entry.rank - 1]} place` : `Rank ${rankText(entry)}`);
     const name = document.createElement('span');
     name.className = 'name';
-    name.textContent = entry.name;
+    const player = document.createElement('b');
+    player.textContent = entry.name;
     const detail = document.createElement('small');
-    detail.textContent = entry.mine ? `You · LV ${entry.level}` : `LV ${entry.level}`;
-    name.append(detail);
+    detail.textContent = entry.mine ? `You · Level ${entry.level}` : `Level ${entry.level}`;
+    name.append(player, detail);
     const points = document.createElement('span');
     points.className = 'points';
     points.textContent = format(entry.score);
@@ -117,17 +130,32 @@ window.leaderboard = (() => {
     list.replaceChildren();
     setStatus(boardStatus, 'Loading…');
     try {
-      const body = await api(`api/scores?period=${period}`);
-      if (body.period !== period) return;
-      const items = body.entries.map(row);
-      if (body.you) {
-        const gap = document.createElement('li');
-        gap.className = 'gap';
-        gap.textContent = '⋯';
-        items.push(gap, row({ ...body.you, mine: true }));
+      const shown = period;
+      let saved = boards.get(shown);
+      if (!saved || Date.now() - saved.at > BOARD_FRESH_MS) {
+        // Your own row is only asked for once you have posted a score.
+        const me = store.get('devour-district-posted') ? '&me=1' : '';
+        saved = { at: Date.now(), body: await api(`api/scores?period=${shown}${me}`) };
+        boards.set(shown, saved);
+      }
+      const { body } = saved;
+      if (shown !== period) return;
+      // The server sends the top 5, your row and the bottom 3; "⋯" marks the ranks in between.
+      const items = [];
+      let previous = 0;
+      for (const entry of body.entries) {
+        if (entry.beyond || entry.rank > previous + 1) {
+          const gap = document.createElement('li');
+          gap.className = 'gap';
+          gap.textContent = '⋯';
+          gap.setAttribute('aria-label', 'Other players');
+          items.push(gap);
+        }
+        items.push(row(entry));
+        previous = entry.beyond ? -Infinity : entry.rank;
       }
       list.replaceChildren(...items);
-      setStatus(boardStatus, items.length ? '' : period === 'week' ? 'No scores yet this week. Be the first!' : 'No scores yet. Be the first!');
+      setStatus(boardStatus, items.length ? `${format(body.players)} ${body.players === 1 ? 'player' : 'players'}` : period === 'week' ? 'No scores yet this week. Be the first!' : 'No scores yet. Be the first!');
     } catch (error) {
       setStatus(boardStatus, navigator.onLine === false ? 'You’re offline. Connect to see the leaderboard.' : error.message, true);
     }
