@@ -80,54 +80,42 @@ The street grid and Kenney sprites share a fixed-angle, tilted camera. Controls 
 
 Start with cones, boxes, and other small props. Your score raises your level, and the hole grows every 2 or 3 levels (at levels 3, 6, 8, 11, 13, 16 and so on), unlocking larger objects. Levels in between don't make the hole bigger; the level-up message tells you which level grows it next. Level 13 starts at 1,000 points. Later levels continue with smaller increases in hole size.
 
-## Deploy to Cloudflare Pages
+## Deploy to Cloudflare
 
-The game deploys through Cloudflare Pages' Git integration: **every push to the `production` branch builds and releases the game**. The leaderboard runs as Pages Functions (the [`functions`](functions) folder) with a D1 database, which the build picks up automatically.
+The game runs as a Cloudflare Worker with static assets, connected to this GitHub repository through Workers Builds: **every push to the `production` branch builds and releases the game**. Cloudflare serves the files in `dist` directly. Other requests, such as the leaderboard API under `/api`, go to [`server/worker.js`](server/worker.js), which uses the D1 database.
 
 Cloudflare uploads everything in `dist`, so keep only files the game serves there. If you add a file the game loads, add it to the `CORE` list in [`dist/sw.js`](dist/sw.js) so it works offline.
 
-### Pages build settings (once)
+### Build settings (once)
 
-In the Cloudflare dashboard, open your Pages project, then **Settings → Builds & deployments**:
+In the Cloudflare dashboard, open **Workers & Pages**, select the Worker, then **Settings → Build**:
 
 | Setting | Value |
 | --- | --- |
-| Production branch | `production` |
-| Framework preset | None |
+| Git branch (production) | `production` |
 | Build command | `npm run build` |
-| Build output directory | `dist` |
+| Deploy command | `npx wrangler d1 migrations apply devour-district --remote && npx wrangler deploy` |
+| Non-production branch deploy command | `npx wrangler versions upload` |
 | Root directory | *(leave empty)* |
 
-The build command runs [`tools/build.js`](tools/build.js), which:
-
-1. Sets `VERSION` in `sw.js` from a hash of the game files, so players get the **Update** button exactly when the game changes. You don't need to change it yourself.
-2. On the production branch, applies new [`migrations`](migrations) to the live D1 database if the build has a Cloudflare API token (see below). A failed migration fails the build, so new code never goes live without its tables.
-
-**Preview builds share the live database.** `wrangler.toml` connects the same D1 database to every branch, so scores posted on a preview link land on the real leaderboard. Migrations only run on `production`. If you don't want previews, set **Preview branch** to **None** under **Branch control**.
-
-### Database migrations
-
-The tables only change when a new file is added to `migrations`. Choose one:
-
-- **Automatic:** create a Cloudflare API token (**My Profile → API Tokens → Create Token → Custom token**) with the account permission **D1: Edit**. In your Pages project, under **Settings → Variables and Secrets**, add it as a secret named `CLOUDFLARE_API_TOKEN` for Production, and add `CLOUDFLARE_ACCOUNT_ID` with your account ID. Check the build log for the result: if it says "No CLOUDFLARE_API_TOKEN in this build", the build can't see the secret, so use the manual way.
-- **Manual:** before pushing a change that adds a migration, run `npm run db:migrate` from your computer.
-
-### Manual deploy
-
-`npm run deploy` deploys from your computer instead of through Git. Change `VERSION` at the top of `dist/sw.js` first, or players won't be offered the update.
+- **Build command** runs [`tools/build.js`](tools/build.js), which sets `VERSION` in `sw.js` from a hash of the game files. Players get the **Update** button exactly when the game changes, so you don't need to change it yourself.
+- **Deploy command** first applies any new [`migrations`](migrations) to the live database, then releases the new version. If a migration fails, the release stops, so new code never goes live without its tables. If the migration step fails with an authentication or permission error, the build's API token needs **D1: Edit**: edit it under **My Profile → API Tokens** (it's named after Workers Builds). Or deploy with only `npx wrangler deploy` and run `npm run db:migrate` yourself whenever a migration is added.
+- Pushes to other branches upload a preview version without touching the database tables. **Previews share the live database**, so scores posted on a preview link land on the real leaderboard.
 
 ### Leaderboard setup (once)
 
 1. Sign in: `npx wrangler login`
 2. Create the database: `npx wrangler d1 create devour-district`. Copy the `database_id` it prints into [`wrangler.toml`](wrangler.toml).
-3. In `wrangler.toml`, set `name` to your Pages project's name, as shown in the Cloudflare dashboard.
+3. In `wrangler.toml`, set `name` to your Worker's name, as shown in the Cloudflare dashboard. Workers Builds fails if they differ.
 4. Create the tables: `npm run db:migrate`
-5. Optional: set a private salt for the hashed IP addresses: `npx wrangler pages secret put IP_SALT` (enter any long random text).
+5. Optional: set a private salt for the hashed IP addresses: `npx wrangler secret put IP_SALT` (enter any long random text).
 6. Commit `wrangler.toml` and push to `production`. The database ID isn't secret.
 
-Once `wrangler.toml` is in the repository, it controls the project's bindings: the D1 database is connected as `DB` by the file, not in the dashboard. If the dashboard already has variables, Cloudflare may ask you to manage them in `wrangler.toml` instead.
+The D1 database is connected to the Worker as `DB` by `wrangler.toml`. If the database isn't set up, the game still works. The leaderboard just says it's unavailable.
 
-If the database isn't set up, the game still works. The leaderboard just says it's unavailable.
+### Manual deploy
+
+`npm run deploy` deploys from your computer instead of through Git. Change `VERSION` at the top of `dist/sw.js` first, or players won't be offered the update.
 
 ### How the leaderboard works
 
@@ -165,9 +153,9 @@ npx wrangler d1 execute devour-district --remote --command "DELETE FROM bests WH
 | [`dist/terrain.js`](dist/terrain.js) | WebGL terrain rendering. The game uses a CSS terrain fallback when WebGL is unavailable. |
 | `dist/assets/` | Kenney sprite atlas, frame data, and [asset credits](dist/assets/kenney-credits.txt) |
 | [`tools/bake_kenney.py`](tools/bake_kenney.py) | Converts selected Kenney OBJ models into the sprite atlas |
-| [`functions/api`](functions/api) and [`server/leaderboard.js`](server/leaderboard.js) | Leaderboard API (Cloudflare Pages Functions) |
+| [`server/worker.js`](server/worker.js) and [`server/leaderboard.js`](server/leaderboard.js) | Cloudflare Worker: serves the game and the leaderboard API |
 | [`migrations`](migrations) | D1 database tables |
-| [`tools/build.js`](tools/build.js) | Cloudflare Pages build step: offline version stamp and database migrations |
+| [`tools/build.js`](tools/build.js) | Cloudflare build step: sets the offline version |
 | [`wrangler.toml`](wrangler.toml) and [`package.json`](package.json) | Cloudflare deployment settings and npm commands |
 | [`tools/dev-server.js`](tools/dev-server.js), [`tools/d1-shim.js`](tools/d1-shim.js) and [`tools/leaderboard.test.js`](tools/leaderboard.test.js) | Local server with the leaderboard, and its tests |
 | [`tools/make_icons.py`](tools/make_icons.py) | Draws the app icons in `dist/icons` (needs Pillow) |

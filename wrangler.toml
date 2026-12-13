@@ -1,12 +1,17 @@
-# Cloudflare Pages configuration. See "Leaderboard setup" in README.md.
-# "name" must match your Pages project's name in the Cloudflare dashboard.
+# Cloudflare Workers configuration. See "Deploy to Cloudflare" in README.md.
+# "name" must match your Worker's name in the Cloudflare dashboard.
 name = "devour-district"
-pages_build_output_dir = "./dist"
+main = "server/worker.js"
 compatibility_date = "2026-12-01"
+
+# The game files. Requests that match a file are served directly; the rest (the
+# leaderboard API under /api) go to server/worker.js.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "devour-district"
-# Replace with the database_id printed by: npx wrangler d1 create devour-district
 database_id = "be66c7bc-afd0-4c1a-b42f-0641a7acb48d"
 migrations_dir = "migrations"

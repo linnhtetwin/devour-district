@@ -7,6 +7,6 @@
     "dev": "node tools/dev-server.js",
     "test": "node --test tools/leaderboard.test.js",
     "db:migrate": "npx wrangler d1 migrations apply devour-district --remote",
-    "deploy": "npx wrangler pages deploy"
+    "deploy": "npx wrangler deploy"
   }
 }

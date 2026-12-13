@@ -1,4 +1,4 @@
-// Tests for server/leaderboard.js on the local D1 stand-in. Run with: npm test
+// Tests for server/leaderboard.js and server/worker.js on the local D1 stand-in. Run with: npm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createD1 } from './d1-shim.js';
@@ -73,4 +73,13 @@ test('limits how many games one address can start', async () => {
 
 test('says when no database is bound', async () => {
   assert.equal((await call(getBoard, {})).status, 503);
+});
+
+test('the Worker routes the API and hands everything else to the game files', async () => {
+  const { default: worker } = await import('../server/worker.js');
+  const env = { DB: createD1(), ASSETS: { fetch: async (request) => new Response(`asset ${new URL(request.url).pathname}`) } };
+  assert.equal((await worker.fetch(new Request('https://game.test/api/scores'), env)).status, 200);
+  assert.equal((await worker.fetch(new Request('https://game.test/api/runs', { method: 'POST' }), env)).status, 200);
+  assert.equal((await worker.fetch(new Request('https://game.test/api/runs'), env)).status, 405);
+  assert.equal(await (await worker.fetch(new Request('https://game.test/missing.png'), env)).text(), 'asset /missing.png');
 });

@@ -1,12 +1,11 @@
 'use strict';
 
-// Players are offered an update whenever VERSION changes. The Cloudflare Pages build
+// Players are offered an update whenever VERSION changes. The Cloudflare build
 // (tools/build.js) sets it automatically; change it by hand only for a manual deploy.
-const VERSION = '2026-12-13.3';
+const VERSION = '2026-12-13.4';
 const CACHE = `devour-district-${VERSION}`;
 const CORE = [
   './',
-  'index.html',
   'styles.css',
   'game.js',
   'pwa.js',
@@ -61,7 +60,7 @@ self.addEventListener('fetch', (event) => {
       }
     }
     const cached = await cache.match(request, { ignoreSearch: true }) ??
-      (request.mode === 'navigate' ? await cache.match('index.html') : undefined);
+      (request.mode === 'navigate' ? await cache.match('./') : undefined);
     if (cached) return cached;
     const response = await fetch(request);
     if (response.ok && response.type === 'basic') cache.put(request, response.clone());
